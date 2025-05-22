@@ -9,8 +9,12 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
 authors = [{ name = "Zhao Qin" }]
+keywords = ["audio", "tokenizer", "vector-quantization", "language-model", "codec"]
 dependencies = ["numpy>=1.23"]
 dynamic = ["version"]
+
+[project.scripts]
+audiolm = "audiolm.cli:main"
 
 [project.optional-dependencies]
 dev = [
