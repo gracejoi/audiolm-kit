@@ -48,3 +48,42 @@ def stft(
     starts = np.arange(num_frames) * hop
     frames = np.stack([x[s : s + n_fft] for s in starts]) * win
     return np.fft.rfft(frames, axis=1)
+
+
+def istft(
+    spectrogram: np.ndarray,
+    n_fft: int,
+    hop_length: int | None = None,
+    window: np.ndarray | None = None,
+    *,
+    center: bool = True,
+    length: int | None = None,
+) -> np.ndarray:
+    """Invert an STFT produced by :func:`stft`.
+
+    The synthesis applies the analysis window again and divides by the
+    overlap-add of the squared window, which makes the round-trip exact wherever
+    the shifted windows tile the time axis.
+    """
+    hop = hop_length or n_fft // 4
+    win = _resolve_window(window, n_fft)
+
+    frames = np.fft.irfft(spectrogram, n=n_fft, axis=1)
+    num_frames = frames.shape[0]
+    expected = n_fft + hop * (num_frames - 1)
+
+    signal = np.zeros(expected, dtype=np.float64)
+    win_sq = np.zeros(expected, dtype=np.float64)
+    for i in range(num_frames):
+        s = i * hop
+        signal[s : s + n_fft] += frames[i] * win
+        win_sq[s : s + n_fft] += win**2
+
+    nonzero = win_sq > 1e-10
+    signal[nonzero] /= win_sq[nonzero]
+
+    if center and expected > n_fft:
+        signal = signal[n_fft // 2 : -(n_fft // 2)]
+    if length is not None:
+        signal = signal[:length]
+    return signal
