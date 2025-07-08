@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from audiolm.dsp.stft import stft
+
 
 def hz_to_mel(hz: np.ndarray | float) -> np.ndarray:
     return 2595.0 * np.log10(1.0 + np.asarray(hz, dtype=np.float64) / 700.0)
@@ -45,3 +47,22 @@ def mel_filterbank(
     row_sums = filters.sum(axis=1, keepdims=True)
     row_sums[row_sums == 0.0] = 1.0
     return filters / row_sums
+
+
+def log_mel_spectrogram(
+    x: np.ndarray,
+    sample_rate: int,
+    n_fft: int = 1024,
+    hop_length: int = 256,
+    n_mels: int = 80,
+    fmin: float = 0.0,
+    fmax: float | None = None,
+    *,
+    eps: float = 1e-10,
+) -> np.ndarray:
+    """Compute a log-mel spectrogram of shape ``(num_frames, n_mels)``."""
+    spec = stft(x, n_fft=n_fft, hop_length=hop_length)
+    power = np.abs(spec) ** 2
+    fb = mel_filterbank(sample_rate, n_fft, n_mels, fmin, fmax)
+    mel = power @ fb.T
+    return np.log(mel + eps)
