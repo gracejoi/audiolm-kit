@@ -29,3 +29,21 @@ class VectorQuantizer:
         self.codebook = centroids
         self._fitted = True
         return self
+
+    def encode(self, x: np.ndarray) -> np.ndarray:
+        """Return the index of the nearest codebook entry for each row of ``x``."""
+        if x.shape[-1] != self.dim:
+            raise ValueError(f"expected features of dim {self.dim}, got {x.shape[-1]}")
+        # Expand ||x - c||^2 and drop the per-row ||x||^2 term for the argmin.
+        cross = x @ self.codebook.T
+        cnorm = np.sum(self.codebook**2, axis=1)
+        return np.argmin(cnorm - 2.0 * cross, axis=-1)
+
+    def decode(self, indices: np.ndarray) -> np.ndarray:
+        """Look up codebook vectors for ``indices``."""
+        return self.codebook[indices]
+
+    def quantize(self, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Return ``(quantized_vectors, indices)`` for ``x``."""
+        indices = self.encode(x)
+        return self.decode(indices), indices
