@@ -44,3 +44,23 @@ class ResidualVQ:
             codes[i] = indices
             residual = residual - quantized
         return codes
+
+    def decode(self, codes: np.ndarray, *, num_quantizers: int | None = None) -> np.ndarray:
+        """Reconstruct feature vectors by summing per-stage code vectors.
+
+        Passing ``num_quantizers`` smaller than the full depth drops the trailing
+        (fine) stages, trading reconstruction quality for a lower bitrate without
+        re-encoding.
+        """
+        depth = self.num_quantizers if num_quantizers is None else num_quantizers
+        if not 1 <= depth <= self.num_quantizers:
+            raise ValueError(f"num_quantizers must be in [1, {self.num_quantizers}]")
+        recon = np.zeros((codes.shape[1], self.dim), dtype=np.float64)
+        for i in range(depth):
+            recon += self.stages[i].decode(codes[i])
+        return recon
+
+    def quantize(self, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Return ``(reconstruction, codes)`` for ``x``."""
+        codes = self.encode(x)
+        return self.decode(codes), codes
