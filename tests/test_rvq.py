@@ -23,7 +23,7 @@ def test_error_decreases_with_depth():
     codes = rvq.encode(data)
     errors = [_mse(data, rvq.decode(codes, num_quantizers=d)) for d in range(1, 6)]
     # Adding stages should never increase the reconstruction error.
-    for shallow, deep in zip(errors, errors[1:], strict=True):
+    for shallow, deep in zip(errors[:-1], errors[1:], strict=True):
         assert deep <= shallow + 1e-9
 
 
