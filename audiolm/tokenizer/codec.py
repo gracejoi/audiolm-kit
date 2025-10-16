@@ -64,3 +64,29 @@ class AudioTokenizer:
             raise RuntimeError("tokenizer must be fitted before encoding")
         frames = self._analyze(np.asarray(audio, dtype=np.float64))
         return self.rvq.encode(frames)
+
+    def decode(self, codes: np.ndarray, *, num_quantizers: int | None = None) -> np.ndarray:
+        """Reconstruct a waveform from codes with windowed overlap-add.
+
+        The synthesis window is applied a second time and the overlap-add is
+        normalized by the summed squared window, mirroring the STFT inverse, so
+        constant-overlap regions reconstruct cleanly.
+        """
+        frames = self.rvq.decode(codes, num_quantizers=num_quantizers)
+        windowed = frames * self.window
+        signal = overlap_add(windowed, self.config.hop_length)
+
+        win_sq = overlap_add(
+            np.tile(self.window**2, (frames.shape[0], 1)),
+            self.config.hop_length,
+        )
+        nonzero = win_sq > 1e-8
+        signal[nonzero] /= win_sq[nonzero]
+        return signal
+
+    def bitrate(self, num_quantizers: int | None = None) -> float:
+        """Bits per second at the given depth, assuming raw (un-BPE'd) codes."""
+        depth = self.num_quantizers if num_quantizers is None else num_quantizers
+        bits_per_frame = depth * np.log2(self.config.codebook_size)
+        frames_per_second = self.config.sample_rate / self.config.hop_length
+        return float(bits_per_frame * frames_per_second)
