@@ -69,3 +69,43 @@ def _merge_sequence(seq: list[int], pair: tuple[int, int], new_id: int) -> list[
             out.append(seq[i])
             i += 1
     return out
+
+
+class AcousticBPE:
+    """Byte-pair encoding over a flattened acoustic code stream.
+
+    The base vocabulary is ``num_quantizers * codebook_size`` symbols; learned
+    merges are assigned ids above that range. Serialize with :meth:`state_dict`.
+    """
+
+    def __init__(self, num_quantizers: int, codebook_size: int):
+        self.num_quantizers = num_quantizers
+        self.codebook_size = codebook_size
+        self.base_vocab = num_quantizers * codebook_size
+        # Ordered list of learned merges; index gives the new token's offset.
+        self.merges: list[tuple[int, int]] = []
+        # Expansion of each merged token back into base symbols, for decoding.
+        self._expansions: dict[int, list[int]] = {}
+
+    @property
+    def vocab_size(self) -> int:
+        return self.base_vocab + len(self.merges)
+
+    def train(self, sequences: list[list[int]], num_merges: int) -> AcousticBPE:
+        """Learn up to ``num_merges`` merges greedily by pair frequency."""
+        working = [list(seq) for seq in sequences]
+        for _ in range(num_merges):
+            pairs = count_pairs(working)
+            if not pairs:
+                break
+            (best, freq) = max(pairs.items(), key=lambda kv: (kv[1], kv[0]))
+            if freq < 2:
+                break
+            new_id = self.base_vocab + len(self.merges)
+            self.merges.append(best)
+            self._expansions[new_id] = self._expand(best[0]) + self._expand(best[1])
+            working = [_merge_sequence(seq, best, new_id) for seq in working]
+        return self
+
+    def _expand(self, token: int) -> list[int]:
+        return self._expansions[token] if token >= self.base_vocab else [token]
