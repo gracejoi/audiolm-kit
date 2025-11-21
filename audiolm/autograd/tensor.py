@@ -109,6 +109,71 @@ class Tensor:
     def __matmul__(self, other: Tensor) -> Tensor:
         return self.matmul(other)
 
+    # -- elementwise unary / scalar ops --------------------------------------
+    def __neg__(self) -> Tensor:
+        return self * -1.0
+
+    def __sub__(self, other: ArrayLike) -> Tensor:
+        other = other if isinstance(other, Tensor) else Tensor(other)
+        return self + (-other)
+
+    def __rsub__(self, other: ArrayLike) -> Tensor:
+        other = other if isinstance(other, Tensor) else Tensor(other)
+        return other + (-self)
+
+    def __radd__(self, other: ArrayLike) -> Tensor:
+        return self + other
+
+    def __rmul__(self, other: ArrayLike) -> Tensor:
+        return self * other
+
+    def __truediv__(self, other: ArrayLike) -> Tensor:
+        other = other if isinstance(other, Tensor) else Tensor(other)
+        return self * other**-1.0
+
+    def __pow__(self, power: float) -> Tensor:
+        out = self._child(self.data**power, (self,))
+
+        def _backward() -> None:
+            if self.requires_grad:
+                self.grad = _accumulate(
+                    self.grad, out.grad * power * self.data ** (power - 1.0)
+                )
+
+        out._backward = _backward
+        return out
+
+    def exp(self) -> Tensor:
+        out = self._child(np.exp(self.data), (self,))
+
+        def _backward() -> None:
+            if self.requires_grad:
+                self.grad = _accumulate(self.grad, out.grad * out.data)
+
+        out._backward = _backward
+        return out
+
+    def log(self) -> Tensor:
+        out = self._child(np.log(self.data), (self,))
+
+        def _backward() -> None:
+            if self.requires_grad:
+                self.grad = _accumulate(self.grad, out.grad / self.data)
+
+        out._backward = _backward
+        return out
+
+    def tanh(self) -> Tensor:
+        t = np.tanh(self.data)
+        out = self._child(t, (self,))
+
+        def _backward() -> None:
+            if self.requires_grad:
+                self.grad = _accumulate(self.grad, out.grad * (1.0 - t * t))
+
+        out._backward = _backward
+        return out
+
     # -- backward -------------------------------------------------------------
     def backward(self) -> None:
         """Backpropagate from a scalar tensor through the recorded graph."""
