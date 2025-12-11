@@ -46,9 +46,7 @@ class AudioTokenizer:
         return self.config.num_quantizers
 
     def _analyze(self, audio: np.ndarray) -> np.ndarray:
-        frames = frame_signal(
-            audio, self.config.frame_length, self.config.hop_length, pad=True
-        )
+        frames = frame_signal(audio, self.config.frame_length, self.config.hop_length, pad=True)
         return frames * self.window
 
     def fit(self, audio: np.ndarray, *, rng: np.random.Generator | None = None) -> AudioTokenizer:

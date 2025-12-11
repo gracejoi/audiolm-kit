@@ -13,10 +13,13 @@ sums a gradient back down to the shape of the operand that produced it.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Union
 
 import numpy as np
 
-ArrayLike = "np.ndarray | float | int | Tensor"
+# With ``from __future__ import annotations`` every annotation is a string, so a
+# forward reference to Tensor in this alias resolves lazily.
+ArrayLike = Union["Tensor", np.ndarray, float, int]
 
 
 def _unbroadcast(grad: np.ndarray, shape: tuple[int, ...]) -> np.ndarray:
@@ -59,6 +62,11 @@ class Tensor:
         out._parents = parents
         return out
 
+    def _grad(self) -> np.ndarray:
+        """Return this tensor's gradient, which is always set inside backward."""
+        assert self.grad is not None, "gradient accessed before backward populated it"
+        return self.grad
+
     # -- core ops -------------------------------------------------------------
     def __add__(self, other: ArrayLike) -> Tensor:
         other = other if isinstance(other, Tensor) else Tensor(other)
@@ -66,9 +74,9 @@ class Tensor:
 
         def _backward() -> None:
             if self.requires_grad:
-                self.grad = _accumulate(self.grad, _unbroadcast(out.grad, self.data.shape))
+                self.grad = _accumulate(self.grad, _unbroadcast(out._grad(), self.data.shape))
             if other.requires_grad:
-                other.grad = _accumulate(other.grad, _unbroadcast(out.grad, other.data.shape))
+                other.grad = _accumulate(other.grad, _unbroadcast(out._grad(), other.data.shape))
 
         out._backward = _backward
         return out
@@ -80,11 +88,11 @@ class Tensor:
         def _backward() -> None:
             if self.requires_grad:
                 self.grad = _accumulate(
-                    self.grad, _unbroadcast(out.grad * other.data, self.data.shape)
+                    self.grad, _unbroadcast(out._grad() * other.data, self.data.shape)
                 )
             if other.requires_grad:
                 other.grad = _accumulate(
-                    other.grad, _unbroadcast(out.grad * self.data, other.data.shape)
+                    other.grad, _unbroadcast(out._grad() * self.data, other.data.shape)
                 )
 
         out._backward = _backward
@@ -96,11 +104,11 @@ class Tensor:
         def _backward() -> None:
             if self.requires_grad:
                 self.grad = _accumulate(
-                    self.grad, _unbroadcast(out.grad @ _swap_last(other.data), self.data.shape)
+                    self.grad, _unbroadcast(out._grad() @ _swap_last(other.data), self.data.shape)
                 )
             if other.requires_grad:
                 other.grad = _accumulate(
-                    other.grad, _unbroadcast(_swap_last(self.data) @ out.grad, other.data.shape)
+                    other.grad, _unbroadcast(_swap_last(self.data) @ out._grad(), other.data.shape)
                 )
 
         out._backward = _backward
@@ -136,9 +144,7 @@ class Tensor:
 
         def _backward() -> None:
             if self.requires_grad:
-                self.grad = _accumulate(
-                    self.grad, out.grad * power * self.data ** (power - 1.0)
-                )
+                self.grad = _accumulate(self.grad, out._grad() * power * self.data ** (power - 1.0))
 
         out._backward = _backward
         return out
@@ -148,7 +154,7 @@ class Tensor:
 
         def _backward() -> None:
             if self.requires_grad:
-                self.grad = _accumulate(self.grad, out.grad * out.data)
+                self.grad = _accumulate(self.grad, out._grad() * out.data)
 
         out._backward = _backward
         return out
@@ -158,7 +164,7 @@ class Tensor:
 
         def _backward() -> None:
             if self.requires_grad:
-                self.grad = _accumulate(self.grad, out.grad / self.data)
+                self.grad = _accumulate(self.grad, out._grad() / self.data)
 
         out._backward = _backward
         return out
@@ -169,7 +175,7 @@ class Tensor:
 
         def _backward() -> None:
             if self.requires_grad:
-                self.grad = _accumulate(self.grad, out.grad * (1.0 - t * t))
+                self.grad = _accumulate(self.grad, out._grad() * (1.0 - t * t))
 
         out._backward = _backward
         return out
@@ -180,7 +186,7 @@ class Tensor:
 
         def _backward() -> None:
             if self.requires_grad:
-                grad = out.grad
+                grad = out._grad()
                 if axis is not None and not keepdims:
                     grad = np.expand_dims(grad, axis)
                 self.grad = _accumulate(self.grad, np.broadcast_to(grad, self.data.shape).copy())
@@ -206,7 +212,7 @@ class Tensor:
                 expanded = out_data if keepdims or axis is None else np.expand_dims(out_data, axis)
                 mask = (self.data == expanded).astype(np.float64)
                 mask /= mask.sum(axis=axis, keepdims=True)
-                grad = out.grad
+                grad = out._grad()
                 if axis is not None and not keepdims:
                     grad = np.expand_dims(grad, axis)
                 self.grad = _accumulate(self.grad, mask * grad)
@@ -219,7 +225,7 @@ class Tensor:
 
         def _backward() -> None:
             if self.requires_grad:
-                self.grad = _accumulate(self.grad, out.grad.reshape(self.data.shape))
+                self.grad = _accumulate(self.grad, out._grad().reshape(self.data.shape))
 
         out._backward = _backward
         return out
@@ -231,7 +237,7 @@ class Tensor:
 
         def _backward() -> None:
             if self.requires_grad:
-                self.grad = _accumulate(self.grad, np.transpose(out.grad, inverse))
+                self.grad = _accumulate(self.grad, np.transpose(out._grad(), inverse))
 
         out._backward = _backward
         return out
@@ -242,7 +248,7 @@ class Tensor:
         def _backward() -> None:
             if self.requires_grad:
                 grad = np.zeros_like(self.data)
-                np.add.at(grad, key, out.grad)
+                np.add.at(grad, key, out._grad())
                 self.grad = _accumulate(self.grad, grad)
 
         out._backward = _backward
