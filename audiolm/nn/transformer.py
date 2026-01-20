@@ -38,3 +38,20 @@ class TransformerBlock(Module):
         x = x + self.attn(self.norm1(x))
         x = x + self.ff(self.norm2(x))
         return x
+
+
+class TransformerStack(Module):
+    """A stack of ``n_layers`` decoder blocks with a final layer norm."""
+
+    def __init__(self, n_layers: int, d_model: int, n_heads: int, ff_mult: int = 4):
+        super().__init__()
+        self.blocks = []
+        for i in range(n_layers):
+            block = self.register_module(f"block{i}", TransformerBlock(d_model, n_heads, ff_mult))
+            self.blocks.append(block)
+        self.norm_out = self.register_module("norm_out", LayerNorm(d_model))
+
+    def forward(self, x: Tensor) -> Tensor:
+        for block in self.blocks:
+            x = block(x)
+        return self.norm_out(x)
