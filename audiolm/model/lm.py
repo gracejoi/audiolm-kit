@@ -29,7 +29,19 @@ class AudioLM(Module):
             "backbone",
             TransformerStack(config.n_layers, config.d_model, config.n_heads, config.ff_mult),
         )
-        self.head = self.register_module("head", Linear(config.d_model, config.vocab_size, bias=False))
+        # With tied weights the output projection reuses the token embedding
+        # matrix (transposed), which halves the vocabulary-sized parameters and
+        # ties the notions of "token as input" and "token as prediction".
+        self.head: Linear | None = None
+        if not config.tie_weights:
+            self.head = self.register_module(
+                "head", Linear(config.d_model, config.vocab_size, bias=False)
+            )
+
+    def _project(self, h: Tensor) -> Tensor:
+        if self.head is not None:
+            return self.head(h)
+        return h @ self.token_emb.weight.transpose(1, 0)
 
     def logits(self, tokens: np.ndarray) -> Tensor:
         """Return next-token logits of shape ``(seq_len, vocab_size)``."""
@@ -40,7 +52,7 @@ class AudioLM(Module):
         positions = np.arange(seq_len)
         h = self.token_emb(tokens) + self.pos_emb(positions)
         h = self.backbone(h)
-        return self.head(h)
+        return self._project(h)
 
     def loss(self, tokens: np.ndarray) -> Tensor:
         """Cross-entropy of predicting ``tokens[1:]`` from ``tokens[:-1]``."""
