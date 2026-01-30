@@ -8,10 +8,13 @@ Parameters are :class:`Tensor` objects with ``requires_grad=True``.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Any, TypeVar
 
 import numpy as np
 
 from audiolm.autograd.tensor import Tensor
+
+M = TypeVar("M", bound="Module")
 
 
 class Module:
@@ -26,7 +29,7 @@ class Module:
         self._params[name] = tensor
         return tensor
 
-    def register_module(self, name: str, module: Module) -> Module:
+    def register_module(self, name: str, module: M) -> M:
         self._modules[name] = module
         return module
 
@@ -49,8 +52,8 @@ class Module:
     def num_parameters(self) -> int:
         return sum(int(np.prod(p.shape)) for p in self.parameters())
 
-    def __call__(self, *args: object, **kwargs: object) -> Tensor:
+    def __call__(self, *args: Any, **kwargs: Any) -> Tensor:
         return self.forward(*args, **kwargs)
 
-    def forward(self, *args: object, **kwargs: object) -> Tensor:  # pragma: no cover
+    def forward(self, *args: Any, **kwargs: Any) -> Tensor:  # pragma: no cover
         raise NotImplementedError
