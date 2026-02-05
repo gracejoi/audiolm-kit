@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from typing import Any
 
 
 @dataclass
@@ -27,9 +28,9 @@ class LMConfig:
         if self.vocab_size < 1:
             raise ValueError("vocab_size must be positive")
 
-    def to_dict(self) -> dict[str, int]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict[str, int]) -> LMConfig:
+    def from_dict(cls, data: dict[str, Any]) -> LMConfig:
         return cls(**data)

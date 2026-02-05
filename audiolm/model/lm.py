@@ -23,8 +23,12 @@ class AudioLM(Module):
     def __init__(self, config: LMConfig):
         super().__init__()
         self.config = config
-        self.token_emb = self.register_module("token_emb", Embedding(config.vocab_size, config.d_model))
-        self.pos_emb = self.register_module("pos_emb", Embedding(config.max_seq_len, config.d_model))
+        self.token_emb = self.register_module(
+            "token_emb", Embedding(config.vocab_size, config.d_model)
+        )
+        self.pos_emb = self.register_module(
+            "pos_emb", Embedding(config.max_seq_len, config.d_model)
+        )
         self.backbone = self.register_module(
             "backbone",
             TransformerStack(config.n_layers, config.d_model, config.n_heads, config.ff_mult),
