@@ -88,3 +88,35 @@ class AudioTokenizer:
         bits_per_frame = depth * np.log2(self.config.codebook_size)
         frames_per_second = self.config.sample_rate / self.config.hop_length
         return float(bits_per_frame * frames_per_second)
+
+    def save(self, path: str) -> None:
+        """Persist the fitted codebooks and config to an ``.npz`` archive."""
+        if not self._fitted:
+            raise RuntimeError("cannot save an unfitted tokenizer")
+        codebooks = np.stack([stage.codebook for stage in self.rvq.stages])
+        np.savez(
+            path,
+            codebooks=codebooks,
+            sample_rate=self.config.sample_rate,
+            frame_length=self.config.frame_length,
+            hop_length=self.config.hop_length,
+            num_quantizers=self.config.num_quantizers,
+            codebook_size=self.config.codebook_size,
+        )
+
+    @classmethod
+    def load(cls, path: str) -> AudioTokenizer:
+        """Reconstruct a fitted tokenizer saved with :meth:`save`."""
+        with np.load(path, allow_pickle=False) as data:
+            config = TokenizerConfig(
+                sample_rate=int(data["sample_rate"]),
+                frame_length=int(data["frame_length"]),
+                hop_length=int(data["hop_length"]),
+                num_quantizers=int(data["num_quantizers"]),
+                codebook_size=int(data["codebook_size"]),
+            )
+            tok = cls(config)
+            for stage, codebook in zip(tok.rvq.stages, data["codebooks"], strict=True):
+                stage.codebook = codebook
+        tok._fitted = True
+        return tok
