@@ -59,3 +59,112 @@ def build_parser() -> argparse.ArgumentParser:
     p_gen.add_argument("--top-k", type=int, default=0)
     p_gen.add_argument("--seed", type=int, default=0)
     return parser
+
+
+def _cmd_tokenize(args: argparse.Namespace) -> int:
+    from audiolm.io.wav import read_wav
+    from audiolm.tokenizer.codec import AudioTokenizer, TokenizerConfig
+    from audiolm.utils.seed import set_seed
+
+    audio, sample_rate = read_wav(args.input)
+    if audio.ndim > 1:
+        audio = audio.mean(axis=0)  # downmix to mono
+    cfg = TokenizerConfig(
+        sample_rate=sample_rate,
+        num_quantizers=args.quantizers,
+        codebook_size=args.codebook_size,
+    )
+    tok = AudioTokenizer(cfg).fit(audio, rng=set_seed(args.seed))
+    codes = tok.encode(audio)
+    np.savez(args.codes, codes=codes)
+    if args.tokenizer:
+        tok.save(args.tokenizer)
+    print(f"tokenized {audio.shape[0]} samples -> codes {codes.shape}")
+    return 0
+
+
+def _cmd_detokenize(args: argparse.Namespace) -> int:
+    from audiolm.io.wav import write_wav
+    from audiolm.tokenizer.codec import AudioTokenizer
+
+    tok = AudioTokenizer.load(args.tokenizer)
+    with np.load(args.codes, allow_pickle=False) as data:
+        codes = data["codes"]
+    audio = tok.decode(codes, num_quantizers=args.quantizers)
+    write_wav(args.output, audio, tok.config.sample_rate)
+    print(f"wrote {audio.shape[0]} samples to {args.output}")
+    return 0
+
+
+def _cmd_train(args: argparse.Namespace) -> int:
+    from audiolm.data.dataset import TokenDataset
+    from audiolm.model.config import LMConfig
+    from audiolm.model.lm import AudioLM
+    from audiolm.tokenizer.bpe import flatten_codes
+    from audiolm.train.trainer import TrainConfig, Trainer
+    from audiolm.utils.serialize import save_module
+
+    with np.load(args.codes, allow_pickle=False) as data:
+        codes = data["codes"]
+    num_q, _ = codes.shape
+    codebook_size = int(codes.max()) + 1
+    stream = np.array(flatten_codes(codes, codebook_size), dtype=np.int64)
+
+    cfg = LMConfig(
+        vocab_size=num_q * codebook_size,
+        d_model=args.d_model,
+        n_layers=args.layers,
+        max_seq_len=args.block_size,
+    )
+    model = AudioLM(cfg)
+    dataset = TokenDataset(stream, block_size=args.block_size - 1)
+    trainer = Trainer(model, dataset, TrainConfig(epochs=args.epochs, seed=args.seed))
+    history = trainer.fit()
+    save_module(args.out, model, metadata=cfg.to_dict())
+    print(f"trained {cfg.n_layers} layers, final loss {history[-1]:.4f}")
+    return 0
+
+
+def _cmd_generate(args: argparse.Namespace) -> int:
+    from audiolm.model.config import LMConfig
+    from audiolm.model.generate import generate
+    from audiolm.model.lm import AudioLM
+    from audiolm.utils.seed import set_seed
+    from audiolm.utils.serialize import load_metadata, load_module
+
+    cfg = LMConfig.from_dict(load_metadata(args.model))
+    model = AudioLM(cfg)
+    load_module(args.model, model)
+    out = generate(
+        model,
+        np.array([0], dtype=np.int64),
+        max_new_tokens=args.tokens,
+        temperature=args.temperature,
+        top_k=args.top_k,
+        rng=set_seed(args.seed),
+    )
+    print(" ".join(str(int(t)) for t in out))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command is None or args.command == "info":
+        print(f"audiolm-kit {__version__}")
+        print("pipeline: audio -> RVQ codes -> acoustic BPE -> decoder-only LM")
+        print("commands: tokenize, detokenize, train, generate")
+        return 0
+
+    handlers = {
+        "tokenize": _cmd_tokenize,
+        "detokenize": _cmd_detokenize,
+        "train": _cmd_train,
+        "generate": _cmd_generate,
+    }
+    return handlers[args.command](args)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
