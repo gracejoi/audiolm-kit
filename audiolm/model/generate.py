@@ -35,8 +35,6 @@ def generate(
         context = np.array(tokens[-max_ctx:], dtype=np.int64)
         logits = model.logits(context)
         next_logits = logits.data[-1]
-        nxt = sample_next(
-            next_logits, temperature=temperature, top_k=top_k, top_p=top_p, rng=rng
-        )
+        nxt = sample_next(next_logits, temperature=temperature, top_k=top_k, top_p=top_p, rng=rng)
         tokens.append(nxt)
     return np.array(tokens, dtype=np.int64)
