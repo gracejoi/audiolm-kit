@@ -22,11 +22,21 @@ class VectorQuantizer:
         self._fitted = False
 
     def fit(self, data: np.ndarray, *, rng: np.random.Generator | None = None) -> VectorQuantizer:
-        """Initialize the codebook from ``data`` with k-means."""
+        """Initialize the codebook from ``data`` with k-means.
+
+        When there are fewer feature vectors than codebook entries — common for
+        very short clips — k-means cannot fill every slot, so the extra entries
+        are seeded by resampling the data with replacement.
+        """
         if data.shape[1] != self.dim:
             raise ValueError(f"expected features of dim {self.dim}, got {data.shape[1]}")
-        centroids, _ = kmeans(data, self.codebook_size, rng=rng)
-        self.codebook = centroids
+        rng = rng or np.random.default_rng()
+        if data.shape[0] < self.codebook_size:
+            fill = rng.integers(0, data.shape[0], size=self.codebook_size)
+            self.codebook = data[fill].astype(np.float64).copy()
+        else:
+            centroids, _ = kmeans(data, self.codebook_size, rng=rng)
+            self.codebook = centroids
         self._fitted = True
         return self
 
