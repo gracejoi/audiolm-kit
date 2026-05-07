@@ -1,6 +1,6 @@
 import numpy as np
 
-from audiolm.tokenizer.codec import AudioTokenizer, TokenizerConfig
+from audiolm.tokenizer.audio import AudioTokenizer, TokenizerConfig
 
 
 def _fitted_tokenizer(seed=0):
