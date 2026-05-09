@@ -15,9 +15,7 @@ def test_model_overfits_a_repeating_pattern():
     cfg = LMConfig(vocab_size=8, d_model=32, n_layers=2, n_heads=2, max_seq_len=16)
     model = AudioLM(cfg)
 
-    trainer = Trainer(
-        model, dataset, TrainConfig(lr=5e-3, batch_size=8, epochs=12, warmup_steps=5)
-    )
+    trainer = Trainer(model, dataset, TrainConfig(lr=5e-3, batch_size=8, epochs=12, warmup_steps=5))
     history = trainer.fit()
 
     assert history[-1] < history[0]
