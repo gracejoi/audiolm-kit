@@ -63,7 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _cmd_tokenize(args: argparse.Namespace) -> int:
     from audiolm.io.wav import read_wav
-    from audiolm.tokenizer.codec import AudioTokenizer, TokenizerConfig
+    from audiolm.tokenizer.audio import AudioTokenizer, TokenizerConfig
     from audiolm.utils.seed import set_seed
 
     audio, sample_rate = read_wav(args.input)
@@ -85,7 +85,7 @@ def _cmd_tokenize(args: argparse.Namespace) -> int:
 
 def _cmd_detokenize(args: argparse.Namespace) -> int:
     from audiolm.io.wav import write_wav
-    from audiolm.tokenizer.codec import AudioTokenizer
+    from audiolm.tokenizer.audio import AudioTokenizer
 
     tok = AudioTokenizer.load(args.tokenizer)
     with np.load(args.codes, allow_pickle=False) as data:
