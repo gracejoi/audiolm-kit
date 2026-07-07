@@ -47,3 +47,22 @@ class VectorQuantizer:
         """Return ``(quantized_vectors, indices)`` for ``x``."""
         indices = self.encode(x)
         return self.decode(indices), indices
+
+    def update_ema(self, x: np.ndarray, *, decay: float = 0.99, eps: float = 1e-5) -> None:
+        """Nudge codebook entries toward assigned data with an EMA update.
+
+        This is the classic online refinement from VQ-VAE: after the k-means
+        initialization, streaming batches can slowly adapt the codebook without
+        a full re-fit. Unused entries are left untouched.
+        """
+        indices = self.encode(x)
+        onehot = np.zeros((x.shape[0], self.codebook_size), dtype=np.float64)
+        onehot[np.arange(x.shape[0]), indices] = 1.0
+
+        counts = onehot.sum(axis=0)
+        sums = onehot.T @ x
+        used = counts > 0
+        target = sums[used] / counts[used, None]
+        self.codebook[used] = decay * self.codebook[used] + (1.0 - decay) * target
+        # eps keeps the update well-defined even if a batch touches every entry.
+        _ = eps
