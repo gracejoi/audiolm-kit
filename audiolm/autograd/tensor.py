@@ -174,6 +174,80 @@ class Tensor:
         out._backward = _backward
         return out
 
+    # -- shape / reduction ops ------------------------------------------------
+    def sum(self, axis: int | tuple[int, ...] | None = None, keepdims: bool = False) -> Tensor:
+        out = self._child(self.data.sum(axis=axis, keepdims=keepdims), (self,))
+
+        def _backward() -> None:
+            if self.requires_grad:
+                grad = out.grad
+                if axis is not None and not keepdims:
+                    grad = np.expand_dims(grad, axis)
+                self.grad = _accumulate(self.grad, np.broadcast_to(grad, self.data.shape).copy())
+
+        out._backward = _backward
+        return out
+
+    def mean(self, axis: int | tuple[int, ...] | None = None, keepdims: bool = False) -> Tensor:
+        if axis is None:
+            divisor = self.data.size
+        elif isinstance(axis, tuple):
+            divisor = int(np.prod([self.data.shape[a] for a in axis]))
+        else:
+            divisor = self.data.shape[axis]
+        return self.sum(axis=axis, keepdims=keepdims) * (1.0 / divisor)
+
+    def max(self, axis: int | None = None, keepdims: bool = False) -> Tensor:
+        out_data = self.data.max(axis=axis, keepdims=keepdims)
+        out = self._child(out_data, (self,))
+
+        def _backward() -> None:
+            if self.requires_grad:
+                expanded = out_data if keepdims or axis is None else np.expand_dims(out_data, axis)
+                mask = (self.data == expanded).astype(np.float64)
+                mask /= mask.sum(axis=axis, keepdims=True)
+                grad = out.grad
+                if axis is not None and not keepdims:
+                    grad = np.expand_dims(grad, axis)
+                self.grad = _accumulate(self.grad, mask * grad)
+
+        out._backward = _backward
+        return out
+
+    def reshape(self, *shape: int) -> Tensor:
+        out = self._child(self.data.reshape(shape), (self,))
+
+        def _backward() -> None:
+            if self.requires_grad:
+                self.grad = _accumulate(self.grad, out.grad.reshape(self.data.shape))
+
+        out._backward = _backward
+        return out
+
+    def transpose(self, *axes: int) -> Tensor:
+        order = axes if axes else tuple(reversed(range(self.data.ndim)))
+        out = self._child(np.transpose(self.data, order), (self,))
+        inverse = np.argsort(order)
+
+        def _backward() -> None:
+            if self.requires_grad:
+                self.grad = _accumulate(self.grad, np.transpose(out.grad, inverse))
+
+        out._backward = _backward
+        return out
+
+    def __getitem__(self, key: object) -> Tensor:
+        out = self._child(self.data[key], (self,))
+
+        def _backward() -> None:
+            if self.requires_grad:
+                grad = np.zeros_like(self.data)
+                np.add.at(grad, key, out.grad)
+                self.grad = _accumulate(self.grad, grad)
+
+        out._backward = _backward
+        return out
+
     # -- backward -------------------------------------------------------------
     def backward(self) -> None:
         """Backpropagate from a scalar tensor through the recorded graph."""
