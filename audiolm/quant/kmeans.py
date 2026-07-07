@@ -18,6 +18,33 @@ def _assign(data: np.ndarray, centroids: np.ndarray) -> np.ndarray:
     return np.argmin(cnorm - 2.0 * cross, axis=1)
 
 
+def kmeans_plusplus(data: np.ndarray, k: int, rng: np.random.Generator) -> np.ndarray:
+    """Pick ``k`` initial centroids with the k-means++ strategy.
+
+    Seeding proportional to squared distance spreads the initial centroids out
+    and reliably beats uniform sampling on skewed audio-feature distributions.
+    """
+    n = data.shape[0]
+    first = rng.integers(n)
+    centroids = [data[first]]
+    closest_sq = np.sum((data - centroids[0]) ** 2, axis=1)
+
+    for _ in range(1, k):
+        total = float(closest_sq.sum())
+        if total <= 0.0:
+            # All remaining points coincide with a chosen centroid.
+            extra = rng.choice(n, size=1)[0]
+            centroids.append(data[extra])
+            continue
+        probs = closest_sq / total
+        chosen = rng.choice(n, p=probs)
+        centroids.append(data[chosen])
+        dist_sq = np.sum((data - data[chosen]) ** 2, axis=1)
+        closest_sq = np.minimum(closest_sq, dist_sq)
+
+    return np.stack(centroids)
+
+
 def kmeans(
     data: np.ndarray,
     k: int,
@@ -36,8 +63,7 @@ def kmeans(
     if k > n:
         raise ValueError(f"cannot fit {k} clusters to {n} points")
 
-    idx = rng.choice(n, size=k, replace=False)
-    centroids = data[idx].copy()
+    centroids = kmeans_plusplus(data, k, rng)
 
     prev_inertia = np.inf
     assignments = np.zeros(n, dtype=np.int64)
