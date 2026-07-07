@@ -22,11 +22,13 @@ class Adam:
         lr: float = 1e-3,
         betas: tuple[float, float] = (0.9, 0.999),
         eps: float = 1e-8,
+        weight_decay: float = 0.0,
     ):
         self.params = [p for p in params if p.requires_grad]
         self.lr = lr
         self.beta1, self.beta2 = betas
         self.eps = eps
+        self.weight_decay = weight_decay
         self.t = 0
         self._m = [np.zeros_like(p.data) for p in self.params]
         self._v = [np.zeros_like(p.data) for p in self.params]
@@ -45,6 +47,11 @@ class Adam:
             m_hat = self._m[i] / bc1
             v_hat = self._v[i] / bc2
             param.data -= self.lr * m_hat / (np.sqrt(v_hat) + self.eps)
+            # Decoupled weight decay (AdamW): shrink weights directly rather than
+            # folding an L2 term into the gradient, so the adaptive scaling does
+            # not distort the regularization.
+            if self.weight_decay:
+                param.data -= self.lr * self.weight_decay * param.data
 
     def zero_grad(self) -> None:
         for param in self.params:
