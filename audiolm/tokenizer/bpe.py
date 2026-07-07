@@ -116,3 +116,27 @@ class AcousticBPE:
         for offset, pair in enumerate(self.merges):
             seq = _merge_sequence(seq, pair, self.base_vocab + offset)
         return seq
+
+    def decode(self, tokens: list[int]) -> list[int]:
+        """Expand merged tokens back into the base-symbol sequence."""
+        out: list[int] = []
+        for token in tokens:
+            out.extend(self._expand(token))
+        return out
+
+    def state_dict(self) -> dict[str, object]:
+        """Return a JSON-serializable description of the learned merges."""
+        return {
+            "num_quantizers": self.num_quantizers,
+            "codebook_size": self.codebook_size,
+            "merges": [list(pair) for pair in self.merges],
+        }
+
+    @classmethod
+    def from_state_dict(cls, state: dict[str, object]) -> AcousticBPE:
+        bpe = cls(int(state["num_quantizers"]), int(state["codebook_size"]))  # type: ignore[arg-type]
+        for a, b in state["merges"]:  # type: ignore[union-attr]
+            new_id = bpe.base_vocab + len(bpe.merges)
+            bpe.merges.append((a, b))
+            bpe._expansions[new_id] = bpe._expand(a) + bpe._expand(b)
+        return bpe
