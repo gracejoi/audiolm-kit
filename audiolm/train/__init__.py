@@ -1,5 +1,5 @@
 """Training utilities for the audio language model."""
 
-from audiolm.train.trainer import Trainer, TrainConfig
+from audiolm.train.trainer import TrainConfig, Trainer
 
-__all__ = ["Trainer", "TrainConfig"]
+__all__ = ["TrainConfig", "Trainer"]
