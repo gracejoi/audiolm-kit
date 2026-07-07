@@ -19,6 +19,7 @@ class LMConfig:
     n_heads: int = 4
     ff_mult: int = 4
     max_seq_len: int = 512
+    tie_weights: bool = True
 
     def __post_init__(self) -> None:
         if self.d_model % self.n_heads != 0:
