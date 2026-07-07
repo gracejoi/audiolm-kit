@@ -1,14 +1,13 @@
 [run]
 branch = true
-source = ["audiolm"]
-omit = ["audiolm/_version.py"]
+source = audiolm
+omit = audiolm/_version.py
 
 [report]
 show_missing = true
 skip_covered = false
-exclude_lines = [
-    "pragma: no cover",
-    "raise NotImplementedError",
-    "if __name__ == .__main__.:",
-    "if TYPE_CHECKING:",
-]
+exclude_lines =
+    pragma: no cover
+    raise NotImplementedError
+    if __name__ == .__main__.:
+    if TYPE_CHECKING:
