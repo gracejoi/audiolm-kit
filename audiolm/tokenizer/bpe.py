@@ -1,0 +1,44 @@
+"""Acoustic BPE over flattened RVQ codes.
+
+A residual quantizer emits ``num_quantizers`` codes per audio frame. Modeling
+that 2-D grid directly needs a custom architecture; instead we *flatten* it into
+one long sequence of integer symbols (interleaving quantizer levels) and then
+learn byte-pair-encoding merges over that stream. Frequent acoustic n-grams
+collapse into single tokens, which shortens the sequence a language model has to
+predict — often by 2-4x — while staying a plain 1-D token stream.
+
+The flattening assigns each ``(level, code)`` pair a unique base symbol so the
+decoder can recover which quantizer a symbol came from:
+
+    symbol = level * codebook_size + code
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+
+def flatten_codes(codes: np.ndarray, codebook_size: int) -> list[int]:
+    """Flatten ``(num_quantizers, num_frames)`` codes into a 1-D symbol list.
+
+    Symbols are emitted frame by frame, all quantizer levels of frame ``t``
+    before frame ``t + 1``, with each level offset into its own value range.
+    """
+    codes = np.asarray(codes)
+    num_q, num_frames = codes.shape
+    offsets = (np.arange(num_q) * codebook_size)[:, None]
+    shifted = codes + offsets
+    # Column-major flatten: frame-by-frame, level within frame.
+    return shifted.T.reshape(-1).tolist()
+
+
+def unflatten_codes(symbols: list[int], num_quantizers: int, codebook_size: int) -> np.ndarray:
+    """Inverse of :func:`flatten_codes`.
+
+    Trailing symbols that do not complete a frame are dropped, mirroring how a
+    generated stream may stop mid-frame.
+    """
+    usable = (len(symbols) // num_quantizers) * num_quantizers
+    arr = np.asarray(symbols[:usable], dtype=np.int64).reshape(-1, num_quantizers).T
+    offsets = (np.arange(num_quantizers) * codebook_size)[:, None]
+    return arr - offsets
