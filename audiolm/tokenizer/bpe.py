@@ -15,6 +15,8 @@ decoder can recover which quantizer a symbol came from:
 
 from __future__ import annotations
 
+from collections import Counter
+
 import numpy as np
 
 
@@ -42,3 +44,28 @@ def unflatten_codes(symbols: list[int], num_quantizers: int, codebook_size: int)
     arr = np.asarray(symbols[:usable], dtype=np.int64).reshape(-1, num_quantizers).T
     offsets = (np.arange(num_quantizers) * codebook_size)[:, None]
     return arr - offsets
+
+
+def count_pairs(sequences: list[list[int]]) -> Counter[tuple[int, int]]:
+    """Count adjacent symbol pairs across every sequence."""
+    pairs: Counter[tuple[int, int]] = Counter()
+    for seq in sequences:
+        for a, b in zip(seq[:-1], seq[1:], strict=False):
+            pairs[(a, b)] += 1
+    return pairs
+
+
+def _merge_sequence(seq: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
+    """Replace every non-overlapping occurrence of ``pair`` in ``seq``."""
+    a, b = pair
+    out: list[int] = []
+    i = 0
+    n = len(seq)
+    while i < n:
+        if i < n - 1 and seq[i] == a and seq[i + 1] == b:
+            out.append(new_id)
+            i += 2
+        else:
+            out.append(seq[i])
+            i += 1
+    return out
