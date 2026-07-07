@@ -28,16 +28,49 @@ def test_tokenize_detokenize_train_generate_roundtrip(tmp_path, capsys):
 
     codes = str(tmp_path / "c.npz")
     tok = str(tmp_path / "t.npz")
-    assert main(["tokenize", wav, "--codes", codes, "--tokenizer", tok,
-                 "--quantizers", "4", "--codebook-size", "32"]) == 0
+    assert (
+        main(
+            [
+                "tokenize",
+                wav,
+                "--codes",
+                codes,
+                "--tokenizer",
+                tok,
+                "--quantizers",
+                "4",
+                "--codebook-size",
+                "32",
+            ]
+        )
+        == 0
+    )
 
     recon = str(tmp_path / "r.wav")
-    assert main(["detokenize", codes, "--tokenizer", tok, "--output", recon,
-                 "--quantizers", "2"]) == 0
+    assert (
+        main(["detokenize", codes, "--tokenizer", tok, "--output", recon, "--quantizers", "2"]) == 0
+    )
 
     model = str(tmp_path / "m.npz")
-    assert main(["train", codes, "--out", model, "--epochs", "1",
-                 "--d-model", "16", "--layers", "1", "--block-size", "8"]) == 0
+    assert (
+        main(
+            [
+                "train",
+                codes,
+                "--out",
+                model,
+                "--epochs",
+                "1",
+                "--d-model",
+                "16",
+                "--layers",
+                "1",
+                "--block-size",
+                "8",
+            ]
+        )
+        == 0
+    )
 
     capsys.readouterr()  # clear
     assert main(["generate", model, "--tokens", "5", "--top-k", "10"]) == 0
