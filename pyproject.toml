@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "audiolm-kit"
+description = "Discrete audio tokenizer and decoder-only audio language modeling toolkit"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Zhao Qin" }]
+dependencies = ["numpy>=1.23"]
+dynamic = ["version"]
+
+[tool.setuptools.dynamic]
+version = { attr = "audiolm._version.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["audiolm*"]
