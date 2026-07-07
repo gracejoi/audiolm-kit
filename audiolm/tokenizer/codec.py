@@ -44,3 +44,23 @@ class AudioTokenizer:
     @property
     def num_quantizers(self) -> int:
         return self.config.num_quantizers
+
+    def _analyze(self, audio: np.ndarray) -> np.ndarray:
+        frames = frame_signal(
+            audio, self.config.frame_length, self.config.hop_length, pad=True
+        )
+        return frames * self.window
+
+    def fit(self, audio: np.ndarray, *, rng: np.random.Generator | None = None) -> AudioTokenizer:
+        """Fit the residual quantizer on the frames of ``audio``."""
+        frames = self._analyze(np.asarray(audio, dtype=np.float64))
+        self.rvq.fit(frames, rng=rng)
+        self._fitted = True
+        return self
+
+    def encode(self, audio: np.ndarray) -> np.ndarray:
+        """Encode a waveform to integer codes of shape ``(num_quantizers, num_frames)``."""
+        if not self._fitted:
+            raise RuntimeError("tokenizer must be fitted before encoding")
+        frames = self._analyze(np.asarray(audio, dtype=np.float64))
+        return self.rvq.encode(frames)
