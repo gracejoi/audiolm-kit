@@ -44,3 +44,16 @@ class Embedding(Module):
 
     def forward(self, ids: np.ndarray) -> Tensor:
         return self.weight[ids]
+
+
+class LayerNorm(Module):
+    """Layer normalization over the last dimension with learned affine params."""
+
+    def __init__(self, dim: int, *, eps: float = 1e-5):
+        super().__init__()
+        self.eps = eps
+        self.gamma = self.register_parameter("gamma", Tensor(np.ones(dim)))
+        self.beta = self.register_parameter("beta", Tensor(np.zeros(dim)))
+
+    def forward(self, x: Tensor) -> Tensor:
+        return F.layer_norm(x, self.gamma, self.beta, eps=self.eps)
