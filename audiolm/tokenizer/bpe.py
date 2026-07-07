@@ -109,3 +109,10 @@ class AcousticBPE:
 
     def _expand(self, token: int) -> list[int]:
         return self._expansions[token] if token >= self.base_vocab else [token]
+
+    def encode(self, symbols: list[int]) -> list[int]:
+        """Apply the learned merges to a base-symbol sequence, in order."""
+        seq = list(symbols)
+        for offset, pair in enumerate(self.merges):
+            seq = _merge_sequence(seq, pair, self.base_vocab + offset)
+        return seq
