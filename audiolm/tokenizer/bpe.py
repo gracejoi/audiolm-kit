@@ -16,6 +16,7 @@ decoder can recover which quantizer a symbol came from:
 from __future__ import annotations
 
 from collections import Counter
+from typing import Any
 
 import numpy as np
 
@@ -124,7 +125,7 @@ class AcousticBPE:
             out.extend(self._expand(token))
         return out
 
-    def state_dict(self) -> dict[str, object]:
+    def state_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable description of the learned merges."""
         return {
             "num_quantizers": self.num_quantizers,
@@ -133,9 +134,9 @@ class AcousticBPE:
         }
 
     @classmethod
-    def from_state_dict(cls, state: dict[str, object]) -> AcousticBPE:
-        bpe = cls(int(state["num_quantizers"]), int(state["codebook_size"]))  # type: ignore[arg-type]
-        for a, b in state["merges"]:  # type: ignore[union-attr]
+    def from_state_dict(cls, state: dict[str, Any]) -> AcousticBPE:
+        bpe = cls(int(state["num_quantizers"]), int(state["codebook_size"]))
+        for a, b in state["merges"]:
             new_id = bpe.base_vocab + len(bpe.merges)
             bpe.merges.append((a, b))
             bpe._expansions[new_id] = bpe._expand(a) + bpe._expand(b)
